@@ -37,10 +37,28 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .lane{height:8px;background:repeating-linear-gradient(90deg,var(--yel) 0 34px,transparent 34px 54px),#1d2633}
 .lane.solid{background:#1d2633;position:relative}
 .lane.solid i{position:absolute;left:0;top:0;bottom:0;background:var(--yel);transition:width .3s}
+.bq{display:none}
+@media(max-width:600px){
+.top .wrap{padding-block:10px;gap:10px}
+.brand{font-size:17px;gap:8px}
+.plate{font-size:15px;border-width:2px;border-radius:6px;padding:1px 7px 0}
+.synctag{font-size:12px;padding:3px 10px;min-height:28px}
+.lane{height:6px}
+body.quiz .top{background:var(--bg);color:var(--mut);border-bottom:1px solid var(--line)}
+body.quiz .top .wrap{padding-block:5px}
+body.quiz .brand{color:var(--mut);font-size:14px;font-weight:700;gap:6px}
+body.quiz .plate{border-color:currentColor;border-width:1.5px;font-size:12px;padding:0 5px;border-radius:4px}
+body.quiz .bt,body.quiz .synctag{display:none}
+body.quiz .bq{display:inline}
+body.quiz .lane{height:4px}
+body.quiz #vQuiz,body.quiz #vReview{padding-top:12px!important}
+body.quiz .qhead{margin-bottom:8px}
+body.quiz .qno{font-size:22px}
+}
 </style>
 <header class="top">
 <div class="wrap">
-<button class="brand ov" id="homeBtn" aria-label="返回首页"><span class="plate">FTT</span><span>Final Theory Test 刷题</span></button>
+<button class="brand ov" id="homeBtn" aria-label="返回首页"><span class="plate">FTT</span><span class="bt">Final Theory Test 刷题</span><span class="bq">‹ 首页</span></button>
 <button id="syncTag" class="synctag">未连接 GitHub</button>
 </div>
 </header>
@@ -243,7 +261,7 @@ let prefs=LS.get('ftt.prefs.v1',{src:'all',instant:false,autoRm:true});
 let S=null;
 
 const views=['vHome','vQuiz','vResult','vReview'];
-function show(v){views.forEach(x=>{const el=x==='vHome'?$('app'):$(x);if(x==='vHome'){$('vHome').hidden=v!=='vHome';$('app').hidden=v!=='vHome'}else el.hidden=x!==v});window.scrollTo(0,0);if(v!=='vQuiz')setLane(null)}
+function show(v){document.body.classList.toggle('quiz',v==='vQuiz'||v==='vReview');views.forEach(x=>{const el=x==='vHome'?$('app'):$(x);if(x==='vHome'){$('vHome').hidden=v!=='vHome';$('app').hidden=v!=='vHome'}else el.hidden=x!==v});window.scrollTo(0,0);if(v!=='vQuiz')setLane(null)}
 function setLane(f){const l=$('lane');if(f==null){l.className='lane';l.innerHTML='';return}l.className='lane solid';l.innerHTML='<i style="width:'+(f*100).toFixed(1)+'%"></i>'}
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
