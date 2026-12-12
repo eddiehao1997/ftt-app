@@ -119,7 +119,7 @@ h2{font:700 20px/1.3 "Overpass","Noto Sans SC",sans-serif;margin:32px 0 12px}
 .qimg{display:block;margin:16px 0 0;width:100%;max-width:420px;border-radius:10px;border:3px solid var(--card)}
 .choices{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 .ch{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:56px;font-size:17px;transition:border-color .15s}
-.ch:hover:not([disabled]){border-color:var(--blue)}
+@media (hover:hover) and (pointer:fine){.choices:not(.nohover) .ch:hover:not([disabled]){border-color:var(--blue)}}
 .ch .k{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;font:800 17px "Overpass",sans-serif;background:var(--blue2);color:var(--blue)}
 :root[data-theme=dark] .ch .k{color:#8fb6ff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ch .k{color:#8fb6ff}}
@@ -295,6 +295,7 @@ function renderQ(){
   $('qNo').innerHTML='第 '+(S.i+1)+' 题 <small>/ '+n+'</small>';
   $('qMode').textContent=(S.mode==='drill'?'错题专练':'模拟练习')+' · '+q.src;
   $('qBody').innerHTML=cardHTML(q,sel,reveal,S.pend===S.i);
+  const chs=$('qBody').querySelector('.choices');if(chs&&!(sel!=null&&S.pend===S.i)){chs.classList.add('nohover');$('qBody').addEventListener('mousemove',()=>chs.classList.remove('nohover'),{once:true})}
   $('prevBtn').disabled=S.i===0;
   $('nextBtn').textContent=S.i===n-1?'完成':'下一题';
   const answered=S.ans.filter(a=>a!=null).length;
