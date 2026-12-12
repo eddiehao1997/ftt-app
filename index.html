@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FTT 刷题</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="claude:search" content="A practice app for the Singapore Final Theory Test (FTT) driving exam. You answer 50 random multiple-choice questions, see your score against the 45/50 pass mark, then step through each wrong answer with an explanation. A separate drill mode re-tests only the questions you got wrong before. Styled like a road sign in blue, white and yellow.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@500;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and quick
+   IDEA a Singapore road sign and the test-centre screen: blue sign panels, white lettering, yellow lane line
+   PICTURE the live question card itself, with a lane-line progress strip
+   COLOUR white ground, LTA sign blue dominant, bus-lane yellow accent, red/green only for right/wrong
+   TYPE Overpass (highway-gothic feel) for figures and titles, Noto Sans SC for text
+   LAYOUT laptop: title band, two mode panels + stats; quiz is one centred column; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1320);--ink:light-dark(#0e1726,#e9eef7);--mut:light-dark(#566176,#9aa6bb);--blue:#0b4ea2;--blue2:light-dark(#e8f0fb,#14243d);--line:light-dark(#d9e0ea,#26344c);--yel:#ffc629;--ok:light-dark(#0b8a4a,#3ccf83);--okbg:light-dark(#e6f6ee,#0f2a1d);--bad:light-dark(#c8202b,#ff6b6b);--badbg:light-dark(#fdebec,#331417);--card:light-dark(#ffffff,#121c2d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC","Overpass",system-ui,sans-serif;overflow-x:clip}
+.ov{font-family:"Overpass","Noto Sans SC",sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 max(4vw,16px)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--blue);color:#fff}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:18px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:22px;letter-spacing:-.01em;background:none;border:0;color:#fff;padding:0}
+.plate{border:2.5px solid #fff;border-radius:8px;padding:2px 10px 0;font-size:20px}
+.synctag{font:inherit;font-size:14px;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;min-height:36px}
+.lane{height:8px;background:repeating-linear-gradient(90deg,var(--yel) 0 34px,transparent 34px 54px),#1d2633}
+.lane.solid{background:#1d2633;position:relative}
+.lane.solid i{position:absolute;left:0;top:0;bottom:0;background:var(--yel);transition:width .3s}
+</style>
+<header class="top">
+<div class="wrap">
+<button class="brand ov" id="homeBtn" aria-label="返回首页"><span class="plate">FTT</span><span>Final Theory Test 刷题</span></button>
+<button id="syncTag" class="synctag">未连接 GitHub</button>
+</div>
+</header>
+<div class="lane" id="lane"></div>
+
+<style>
+#app{padding-top:28px;padding-bottom:64px}
+h1{font:800 clamp(30px,5vw,44px)/1.08 "Overpass","Noto Sans SC",sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.lead{color:var(--mut);margin:0 0 24px;max-width:60ch}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.mode{border:0;text-align:left;border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:6px;min-height:190px;position:relative;transition:transform .15s}
+.mode:hover{transform:translateY(-2px)}
+.mode.a{background:var(--blue);color:#fff}
+.mode.b{background:var(--yel);color:#1d1a10}
+.mode .n{font:800 56px/1 "Overpass",sans-serif;letter-spacing:-.03em}
+.mode .t{font-weight:700;font-size:20px}
+.mode .d{font-size:15px;opacity:.9}
+.mode[disabled]{opacity:.55;cursor:not-allowed;transform:none}
+.opts{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:20px 0 8px;padding:14px 16px;border:1px solid var(--line);border-radius:12px}
+.opts label{display:flex;align-items:center;gap:8px;font-size:15px}
+select{font:inherit;font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin:24px 0}
+.stat{background:var(--blue2);border-radius:12px;padding:14px 16px}
+.stat b{display:block;font:800 30px/1.1 "Overpass",sans-serif}
+.stat span{font-size:14px;color:var(--mut)}
+h2{font:700 20px/1.3 "Overpass","Noto Sans SC",sans-serif;margin:32px 0 12px}
+.hist{display:flex;flex-direction:column;gap:6px}
+.hrow{display:grid;grid-template-columns:7em 5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:14px}
+.hrow .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.hrow .bar i{display:block;height:100%;background:var(--blue)}
+.hrow .bar i.p{background:var(--ok)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.wlist{border:1px solid var(--line);border-radius:12px;max-height:340px;overflow:auto}
+.wrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:15px}
+.wrow:last-child{border-bottom:0}
+.wrow em{font-style:normal;color:var(--bad);font-weight:700;white-space:nowrap;font-size:14px}
+.empty{color:var(--mut);padding:16px}
+.link{background:none;border:0;color:var(--blue);text-decoration:underline;padding:4px 0;font-size:15px}
+:root[data-theme=dark] .link{color:#8fb6ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .link{color:#8fb6ff}}
+.note{font-size:14px;color:var(--mut);margin-top:24px}
+@media(max-width:600px){.modes{grid-template-columns:1fr}.mode{min-height:0}.mode .n{font-size:44px}.hrow{grid-template-columns:5.5em 4em minmax(0,1fr) 3em}}
+</style>
+<main class="wrap" id="app">
+<section id="vHome">
+<h1>新加坡驾照 FTT 刷题</h1>
+<p class="lead">题目来自你的 6 套 FTT 题库（每套 50 题）和 2026 年版《Final Theory of Driving》官方手册。每题都附中文解析。真实考试 50 题，答对 45 题及格。</p>
+<div class="modes">
+<button class="mode a" id="goPractice"><span class="n ov">50</span><span class="t">模拟练习</span><span class="d">随机抽 50 题，没做过的题优先。交卷后看正确率，并逐题查看错题解析。</span></button>
+<button class="mode b" id="goDrill"><span class="n ov" id="drillN">0</span><span class="t">错题专练</span><span class="d" id="drillD">每次最多 50 题，只练以前做错的题。</span></button>
+</div>
+<div class="opts">
+<label for="srcSel">题目来源
+<select id="srcSel"><option value="all">全部题目</option><option value="bank">只用原题库（6 套）</option><option value="hb">只用手册补充题</option></select></label>
+<label><input type="checkbox" id="instant">答完立即显示对错和解析</label>
+<label><input type="checkbox" id="autoRm" checked>错题专练答对后移出错题本</label>
+</div>
+<div class="stats" id="stats"></div>
+<h2>最近成绩</h2>
+<div class="hist" id="hist"></div>
+<h2>错题本</h2>
+<div class="wlist" id="wlist"></div>
+<button class="link" id="clearWrong">清空错题本</button>
+<p class="note">⚠️ 新旧规则提示：2026 年新版手册把跟车距离的“两秒规则”改为“三秒规则”。从 2027 年 1 月 1 日起，扣分门槛也会收紧：试用期司机累计 12 分吊销驾照，其他司机 24 个月内累计 18 分暂停驾照。题库中的旧题保留原答案，并在解析里标注了这些变化。</p>
+</section>
+</main>
+
+<style>
+.qhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.qno{font:800 28px/1 "Overpass",sans-serif}
+.qno small{font-size:16px;color:var(--mut);font-weight:700}
+.qsrc{font-size:14px;color:var(--mut)}
+.qcard{background:var(--blue2);border-radius:14px;padding:clamp(18px,3vw,28px)}
+.qtext{font:700 clamp(19px,2.6vw,24px)/1.4 "Overpass","Noto Sans SC",sans-serif;margin:0}
+.qimg{display:block;margin:16px 0 0;width:100%;max-width:420px;border-radius:10px;border:3px solid var(--card)}
+.choices{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.ch{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:56px;font-size:17px;transition:border-color .15s}
+.ch:hover:not([disabled]){border-color:var(--blue)}
+.ch .k{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;font:800 17px "Overpass",sans-serif;background:var(--blue2);color:var(--blue)}
+:root[data-theme=dark] .ch .k{color:#8fb6ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ch .k{color:#8fb6ff}}
+.ch.sel{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.ch.sel .k{background:var(--blue);color:#fff}
+.ch.ok{border-color:var(--ok);background:var(--okbg)}
+.ch.ok .k{background:var(--ok);color:#fff}
+.ch.bad{border-color:var(--bad);background:var(--badbg)}
+.ch.bad .k{background:var(--bad);color:#fff}
+.ch .tag{font-size:13px;font-weight:700;white-space:nowrap}
+.ch.ok .tag{color:var(--ok)}.ch.bad .tag{color:var(--bad)}
+.ch[disabled]{cursor:default}
+.ch{position:relative;overflow:hidden}
+.ch .sweep{position:absolute;left:0;bottom:0;height:5px;width:0;background:var(--blue);animation:sw 1s linear forwards}
+.ch.ok .sweep{background:var(--ok)}
+@keyframes sw{to{width:100%}}
+.ch .tag.go{color:var(--blue)}
+:root[data-theme=dark] .ch .tag.go{color:#8fb6ff}
+@media (prefers-reduced-motion:reduce){.ch .sweep{width:100%}}
+.exp{margin-top:16px;padding:14px 16px;border-left:5px solid var(--yel);background:var(--card);border-radius:0 10px 10px 0;font-size:16px}
+.exp b{display:block;margin-bottom:4px}
+.nav{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:20px}
+.btn{border:0;border-radius:10px;padding:12px 20px;min-height:48px;font-weight:700;font-size:16px;background:var(--blue2);color:var(--ink)}
+.btn.pri{background:var(--blue);color:#fff}
+.btn.y{background:var(--yel);color:#1d1a10}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px;margin-top:20px}
+.grid button{height:42px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);font:700 14px "Overpass",sans-serif;font-variant-numeric:tabular-nums}
+.grid button.d{background:var(--blue);border-color:var(--blue);color:#fff}
+.grid button.cur{outline:3px solid var(--yel);outline-offset:1px}
+.grid button.g{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.grid button.r{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+details.idx summary{cursor:pointer;color:var(--mut);font-size:15px;margin-top:20px;min-height:32px}
+</style>
+<section id="vQuiz" class="wrap" hidden style="padding-block:24px 64px">
+<div class="qhead"><div class="qno" id="qNo"></div><div class="qsrc" id="qMode"></div></div>
+<div id="qBody"></div>
+<div class="nav">
+<button class="btn" id="prevBtn">上一题</button>
+<span style="display:flex;gap:10px;flex-wrap:wrap">
+<button class="btn y" id="submitBtn">交卷</button>
+<button class="btn pri" id="nextBtn">下一题</button>
+</span>
+</div>
+<details class="idx" id="idxBox"><summary>题目索引（Question Index）</summary><div class="grid" id="qGrid"></div></details>
+</section>
+
+<style>
+.res{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center}
+.dial{background:var(--blue);color:#fff;border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:6px}
+.dial.pass{background:var(--ok)}
+.dial.fail{background:var(--bad)}
+.big{font:800 clamp(64px,12vw,104px)/.95 "Overpass",sans-serif;letter-spacing:-.03em}
+.big small{font-size:.4em;opacity:.85}
+.pct{font:800 28px "Overpass",sans-serif}
+.verdict{font-weight:700;font-size:18px}
+.resside p{margin:0 0 12px}
+.resside .btn{width:100%;margin-bottom:10px}
+.mark{height:14px;border-radius:7px;background:rgba(255,255,255,.3);position:relative;margin-top:8px}
+.mark i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:#fff}
+.mark u{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--yel);left:90%}
+.revhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 12px}
+@media(max-width:700px){.res{grid-template-columns:1fr}}
+</style>
+<section id="vResult" class="wrap" hidden style="padding-block:28px 64px">
+<div class="res">
+<div class="dial" id="dial"></div>
+<div class="resside" id="resSide"></div>
+</div>
+<h2>全部题目</h2>
+<div class="grid" id="resGrid"></div>
+</section>
+
+<section id="vReview" class="wrap" hidden style="padding-block:24px 64px">
+<div class="revhead"><div class="qno" id="rNo"></div><button class="btn" id="backRes">返回成绩</button></div>
+<div id="rBody"></div>
+<div class="nav">
+<button class="btn" id="rPrev">上一道</button>
+<button class="btn pri" id="rNext">下一道</button>
+</div>
+</section>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(5,10,20,.55);display:grid;place-items:center;padding:16px;z-index:9}
+.dlg[hidden]{display:none}
+.dlg div{background:var(--card);color:var(--ink);border-radius:14px;padding:22px;max-width:420px;width:100%}
+.dlg p{margin:0 0 16px;font-size:17px}
+.dlg .nav{margin:0;justify-content:flex-end}
+.dlg .setup{max-width:480px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut);margin-bottom:12px}
+.fld input{font:inherit;font-size:16px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.smsg{font-size:14px;min-height:20px;margin:0 0 12px}
+.smsg.err{color:var(--bad)}.smsg.ok{color:var(--ok)}
+#setup .nav{justify-content:space-between}
+</style>
+<div class="dlg" id="setup" hidden><div role="dialog" aria-modal="true" class="setup">
+<h2 style="margin-top:0">连接 GitHub</h2>
+<p class="lead" style="margin-bottom:14px;font-size:15px">题库和做题进度保存在你的私有仓库里。每台设备第一次使用时填一次，token 只保存在这台设备的浏览器中。</p>
+<label class="fld">GitHub 用户名<input id="sOwner" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<label class="fld">私有数据仓库<input id="sRepo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<label class="fld">Fine-grained token<input id="sToken" type="password" autocomplete="off" placeholder="github_pat_..."></label>
+<p id="sMsg" class="smsg"></p>
+<div class="nav"><button class="btn" id="sForget">断开并清除</button><span style="display:flex;gap:10px"><button class="btn" id="sClose">关闭</button><button class="btn pri" id="sSave">保存并同步</button></span></div>
+</div></div>
+<div class="dlg" id="dlg" hidden><div role="dialog" aria-modal="true"><p id="dlgMsg"></p><div class="nav"><button class="btn" id="dlgNo">取消</button><button class="btn pri" id="dlgYes">确定</button></div></div></div>
+
+
+<script>
+{
+const $=s=>document.getElementById(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const K='ABC';
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let Q=[],byId={};
+let wrong=LS.get('ftt.wrong.v1',{});
+let tomb=LS.get('ftt.tomb.v1',{});
+let cfg=LS.get('ftt.gh.v1',{owner:'eddiehao1997',repo:'ftt-data',token:''});
+let seen=LS.get('ftt.seen.v1',{});
+let hist=LS.get('ftt.hist.v1',[]);
+let prefs=LS.get('ftt.prefs.v1',{src:'all',instant:false,autoRm:true});
+let S=null;
+
+const views=['vHome','vQuiz','vResult','vReview'];
+function show(v){views.forEach(x=>{const el=x==='vHome'?$('app'):$(x);if(x==='vHome'){$('vHome').hidden=v!=='vHome';$('app').hidden=v!=='vHome'}else el.hidden=x!==v});window.scrollTo(0,0);if(v!=='vQuiz')setLane(null)}
+function setLane(f){const l=$('lane');if(f==null){l.className='lane';l.innerHTML='';return}l.className='lane solid';l.innerHTML='<i style="width:'+(f*100).toFixed(1)+'%"></i>'}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function pool(){const s=prefs.src;return Q.filter(q=>s==='all'||(s==='bank'?q.id[0]==='P':q.id[0]==='H'))}
+
+function saveLocal(){LS.set('ftt.wrong.v1',wrong);LS.set('ftt.tomb.v1',tomb);LS.set('ftt.seen.v1',seen);LS.set('ftt.hist.v1',hist)}
+function saveWrong(){saveLocal()}
+function markWrong(id){const w=wrong[id]||{n:0,t:0};wrong[id]={n:w.n+1,t:Date.now()};delete tomb[id];saveWrong()}
+function unmark(id){if(wrong[id]){delete wrong[id];tomb[id]=Date.now();saveWrong()}}
+
+function renderHome(){
+  $('srcSel').value=prefs.src;$('instant').checked=prefs.instant;$('autoRm').checked=prefs.autoRm;
+  const wids=Object.keys(wrong).filter(id=>byId[id]);
+  $('drillN').textContent=wids.length;
+  $('goDrill').disabled=!wids.length;
+  $('drillD').textContent=wids.length?'只练以前做错的题，本次会出 '+Math.min(50,wids.length)+' 题，最常错的排在前面。':'错题本还是空的。先做一次模拟练习，做错的题会自动收进来。';
+  const done=Object.keys(seen).filter(id=>byId[id]).length;
+  const last=hist[0];
+  const best=hist.reduce((m,h)=>Math.max(m,h.c/h.n),0);
+  $('stats').innerHTML=[[Q.length,'题库总题数'],[done,'已做过的题'],[wids.length,'错题本'],[last?Math.round(last.c/last.n*100)+'%':'—','最近一次正确率'],[hist.length?Math.round(best*100)+'%':'—','最好成绩']].map(s=>'<div class="stat"><b class="ov num" style="text-align:left">'+esc(s[0])+'</b><span>'+s[1]+'</span></div>').join('');
+  $('hist').innerHTML=hist.length?hist.slice(0,8).map(h=>{const p=h.c/h.n;const d=new Date(h.t);return '<div class="hrow"><span>'+(d.getMonth()+1)+'月'+d.getDate()+'日 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'</span><span>'+(h.m==='drill'?'错题专练':'模拟练习')+'</span><span class="bar"><i class="'+(p>=.9?'p':'')+'" style="width:'+(p*100)+'%"></i></span><span class="num">'+h.c+'/'+h.n+'</span></div>'}).join(''):'<div class="empty">还没有成绩记录。</div>';
+  const ws=wids.sort((a,b)=>wrong[b].n-wrong[a].n||wrong[b].t-wrong[a].t);
+  $('wlist').innerHTML=ws.length?ws.map(id=>'<div class="wrow"><span>'+esc(byId[id].q)+'</span><em>错 '+wrong[id].n+' 次</em></div>').join(''):'<div class="empty">错题本是空的。</div>';
+  $('clearWrong').hidden=!ws.length;
+}
+
+function start(mode){
+  let qs;
+  if(mode==='drill'){qs=Object.keys(wrong).filter(id=>byId[id]).sort((a,b)=>wrong[b].n-wrong[a].n||Math.random()-.5).slice(0,50).map(id=>byId[id]);shuffle(qs)}
+  else{const p=shuffle(pool().slice());p.sort((a,b)=>(seen[a.id]||0)-(seen[b.id]||0));qs=shuffle(p.slice(0,50))}
+  S={mode,qs,ans:new Array(qs.length).fill(null),i:0,done:false};
+  show('vQuiz');renderQ();
+}
+
+function choiceHTML(q,sel,reveal,pend){
+  return q.o.map((o,k)=>{let c='ch',tag='',tc='tag',sw='';
+    if(reveal){if(k===q.a){c+=' ok';tag='正确答案'}else if(k===sel){c+=' bad';tag='你的选择'}}
+    else if(k===sel)c+=' sel';
+    if(pend&&k===sel){tag=reveal?'答对了 · 下一题':'下一题 →';if(!reveal)tc+=' go';sw='<span class="sweep" aria-hidden="true"></span>'}
+    return '<button class="'+c+'" data-k="'+k+'"'+(reveal?' disabled':'')+'><span class="k">'+K[k]+'</span><span>'+esc(o)+'</span><span class="'+tc+'">'+tag+'</span>'+sw+'</button>'}).join('');
+}
+function cardHTML(q,sel,reveal,pend){
+  return '<div class="qcard"><p class="qtext">'+esc(q.q)+'</p>'+(q.img?'<img class="qimg" src="'+esc(q.img)+'" alt="题目情景图">':'')+'<div class="choices">'+choiceHTML(q,sel,reveal,pend)+'</div>'+(reveal?'<div class="exp"><b>解析</b>'+esc(q.x)+'</div>':'')+'</div>';
+}
+
+function renderQ(){
+  const q=S.qs[S.i],sel=S.ans[S.i],n=S.qs.length;
+  const reveal=prefs.instant&&sel!=null;
+  $('qNo').innerHTML='第 '+(S.i+1)+' 题 <small>/ '+n+'</small>';
+  $('qMode').textContent=(S.mode==='drill'?'错题专练':'模拟练习')+' · '+q.src;
+  $('qBody').innerHTML=cardHTML(q,sel,reveal,S.pend===S.i);
+  $('prevBtn').disabled=S.i===0;
+  $('nextBtn').textContent=S.i===n-1?'完成':'下一题';
+  const answered=S.ans.filter(a=>a!=null).length;
+  setLane(answered/n);
+  $('qGrid').innerHTML=S.qs.map((qq,j)=>{let c=S.ans[j]!=null?'d':'';if(prefs.instant&&S.ans[j]!=null)c=S.ans[j]===qq.a?'g':'r';return '<button class="'+c+(j===S.i?' cur':'')+'" data-j="'+j+'">'+(j+1)+'</button>'}).join('');
+}
+
+let timer=null;
+function cancelAuto(){clearTimeout(timer);timer=null;if(S)S.pend=null}
+function pick(k){
+  if(prefs.instant&&S.ans[S.i]!=null)return;
+  cancelAuto();S.ans[S.i]=k;
+  const q=S.qs[S.i],last=S.i===S.qs.length-1;
+  if(!last&&(!prefs.instant||k===q.a)){S.pend=S.i;timer=setTimeout(()=>{timer=null;S.pend=null;if(!$('vQuiz').hidden&&S.i<S.qs.length-1){S.i++;renderQ();window.scrollTo(0,0)}},1000)}
+  renderQ();
+}
+$('qBody').addEventListener('click',e=>{const b=e.target.closest('.ch');if(!b||b.disabled)return;pick(+b.dataset.k)});
+$('qGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cancelAuto();S.i=+b.dataset.j;renderQ();window.scrollTo(0,0)});
+$('prevBtn').onclick=()=>{cancelAuto();if(S.i>0){S.i--;renderQ()}};
+$('nextBtn').onclick=()=>{cancelAuto();if(S.i<S.qs.length-1){S.i++;renderQ();window.scrollTo(0,0)}else askSubmit()};
+$('submitBtn').onclick=askSubmit;
+document.addEventListener('keydown',e=>{
+  if(!$('dlg').hidden)return;
+  if(!$('vQuiz').hidden){const k='abc'.indexOf(e.key.toLowerCase());if(k>=0){pick(k)}else if(e.key==='ArrowRight')$('nextBtn').click();else if(e.key==='ArrowLeft')$('prevBtn').click()}
+  else if(!$('vReview').hidden){if(e.key==='ArrowRight')$('rNext').click();else if(e.key==='ArrowLeft')$('rPrev').click()}
+});
+
+let dlgCb=null;
+function confirmBox(msg,cb){$('dlgMsg').textContent=msg;dlgCb=cb;$('dlg').hidden=false;$('dlgYes').focus()}
+$('dlgNo').onclick=()=>{$('dlg').hidden=true;dlgCb=null};
+$('dlgYes').onclick=()=>{$('dlg').hidden=true;const f=dlgCb;dlgCb=null;f&&f()};
+
+function askSubmit(){cancelAuto();const left=S.ans.filter(a=>a==null).length;if(left)confirmBox('还有 '+left+' 题没作答，未作答的题会算作答错。确定交卷吗？',finish);else finish()}
+
+function finish(){
+  let c=0;
+  S.qs.forEach((q,j)=>{seen[q.id]=(seen[q.id]||0)+1;if(S.ans[j]===q.a){c++;if(S.mode==='drill'&&prefs.autoRm)unmark(q.id)}else markWrong(q.id)});
+  LS.set('ftt.seen.v1',seen);
+  S.done=true;S.c=c;
+  hist.unshift({t:Date.now(),m:S.mode,c,n:S.qs.length});hist=hist.slice(0,30);LS.set('ftt.hist.v1',hist);
+  S.wrongIdx=S.qs.map((q,j)=>S.ans[j]===q.a?-1:j).filter(j=>j>=0);
+  renderResult();
+  pushSoon();
+}
+
+function renderResult(){
+  const n=S.qs.length,c=S.c,p=c/n,need=Math.ceil(n*.9),pass=c>=need,w=S.wrongIdx.length;
+  $('dial').className='dial '+(pass?'pass':'fail');
+  $('dial').innerHTML='<span class="verdict">'+(S.mode==='drill'?'错题专练':'模拟练习')+' · '+(pass?'达到及格线':'未达及格线')+'</span><span class="big ov num" style="text-align:left">'+c+'<small>/'+n+'</small></span><span class="pct ov">正确率 '+Math.round(p*100)+'%</span><div class="mark" aria-hidden="true"><i style="width:'+(p*100)+'%"></i><u></u></div><span style="font-size:14px;opacity:.9">黄线为及格线 90%（50 题需答对 45 题）</span>';
+  const msg=S.mode==='drill'?(prefs.autoRm?'答对的 '+c+' 题已移出错题本，答错的 '+w+' 题继续保留。':'答错的题已更新到错题本。'):(w?'答错的 '+w+' 题已加入错题本，可以去错题专练再练一遍。':'全部答对！');
+  $('resSide').innerHTML='<p>'+msg+'</p>'+(w?'<button class="btn pri" id="revWrong">依次查看 '+w+' 道错题及解析</button>':'')+'<button class="btn y" id="again">'+(S.mode==='drill'?'再练一轮错题':'再做 50 题')+'</button><button class="btn" id="toHome">返回首页</button>';
+  $('resGrid').innerHTML=S.qs.map((q,j)=>'<button class="'+(S.ans[j]===q.a?'g':'r')+'" data-j="'+j+'" title="'+esc(q.q)+'">'+(j+1)+'</button>').join('');
+  show('vResult');
+  const rw=$('revWrong');if(rw)rw.onclick=()=>openReview(S.wrongIdx,0);
+  $('again').onclick=()=>{if(S.mode==='drill'&&!Object.keys(wrong).length){renderHome();show('vHome')}else start(S.mode)};
+  $('toHome').onclick=()=>{renderHome();show('vHome')};
+}
+$('resGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const all=S.qs.map((q,j)=>j);openReview(all,+b.dataset.j)});
+
+let R=null;
+function openReview(list,pos){R={list,pos};show('vReview');renderReview()}
+function renderReview(){
+  const j=R.list[R.pos],q=S.qs[j],sel=S.ans[j],isW=R.list===S.wrongIdx;
+  $('rNo').innerHTML=(isW?'错题 ':'第 '+(j+1)+' 题 · ')+(isW?(R.pos+1)+' <small>/ '+R.list.length+'</small>':'<small>'+(sel===q.a?'答对':'答错')+'</small>');
+  $('rBody').innerHTML='<div class="qsrc" style="margin-bottom:8px">'+esc(q.src)+(sel==null?' · 未作答':'')+'</div>'+cardHTML(q,sel,true);
+  $('rPrev').disabled=R.pos===0;
+  $('rNext').textContent=R.pos===R.list.length-1?'看完了，返回成绩':(isW?'下一道错题':'下一题');
+}
+$('rPrev').onclick=()=>{if(R.pos>0){R.pos--;renderReview();window.scrollTo(0,0)}};
+$('rNext').onclick=()=>{if(R.pos<R.list.length-1){R.pos++;renderReview();window.scrollTo(0,0)}else show('vResult')};
+$('backRes').onclick=()=>show('vResult');
+
+$('goPractice').onclick=()=>start('practice');
+$('goDrill').onclick=()=>start('drill');
+$('homeBtn').onclick=()=>{const go=()=>{renderHome();show('vHome')};if(S&&!S.done&&!$('vQuiz').hidden&&S.ans.some(a=>a!=null))confirmBox('这组题还没交卷，返回首页会放弃本次作答。确定吗？',go);else go()};
+$('srcSel').onchange=e=>{prefs.src=e.target.value;LS.set('ftt.prefs.v1',prefs)};
+$('instant').onchange=e=>{prefs.instant=e.target.checked;LS.set('ftt.prefs.v1',prefs)};
+$('autoRm').onchange=e=>{prefs.autoRm=e.target.checked;LS.set('ftt.prefs.v1',prefs)};
+$('clearWrong').onclick=()=>confirmBox('确定清空错题本吗？这个操作不能撤销。',()=>{const now=Date.now();Object.keys(wrong).forEach(id=>{delete wrong[id];tomb[id]=now});saveWrong();renderHome();pushSoon()});
+
+// ---------- GitHub sync ----------
+const API='https://api.github.com';
+function ghHeaders(raw){return {'Authorization':'Bearer '+cfg.token,'Accept':raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
+function ghUrl(p){return API+'/repos/'+encodeURIComponent(cfg.owner)+'/'+encodeURIComponent(cfg.repo)+'/contents/'+p}
+function b64dec(s){const bin=atob(s.replace(/\n/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder().decode(u)}
+function b64enc(str){const u=new TextEncoder().encode(str);let bin='';for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(bin)}
+async function ghErr(r){let m='';try{m=(await r.json()).message||''}catch(e){}if(r.status===401)return 'token 无效或已过期';if(r.status===404)return '找不到仓库或文件（检查用户名、仓库名和 token 权限）';if(r.status===403)return 'token 没有这个仓库的权限：'+m;return 'GitHub 返回 '+r.status+' '+m}
+function setTag(t){$('syncTag').textContent=t}
+function hhmm(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+
+function mergeRemote(r){
+  if(!r)return;
+  const rw=r.wrong||{},rt=r.tomb||{};
+  const ids=new Set([...Object.keys(rw),...Object.keys(rt),...Object.keys(wrong),...Object.keys(tomb)]);
+  ids.forEach(id=>{
+    const cand=[];
+    if(wrong[id])cand.push({t:wrong[id].t,w:wrong[id]});
+    if(rw[id])cand.push({t:rw[id].t,w:rw[id]});
+    if(tomb[id])cand.push({t:tomb[id],d:1});
+    if(rt[id])cand.push({t:rt[id],d:1});
+    cand.sort((a,b)=>b.t-a.t);
+    const top=cand[0];
+    if(top.d){delete wrong[id];tomb[id]=top.t}else{wrong[id]={n:top.w.n,t:top.w.t};delete tomb[id]}
+  });
+  const rs=r.seen||{};for(const id in rs)seen[id]=Math.max(seen[id]||0,rs[id]);
+  const all=[...(r.hist||[]),...hist],m=new Map();all.forEach(x=>m.set(x.t+'_'+x.m,x));
+  hist=[...m.values()].sort((a,b)=>b.t-a.t).slice(0,50);
+  saveLocal();
+}
+function snapshot(){return {v:1,updated:Date.now(),wrong,tomb,seen,hist}}
+
+let busy=false,again=false,pushTimer=null;
+function pushSoon(){clearTimeout(pushTimer);pushTimer=setTimeout(()=>sync(true),400)}
+async function sync(write){
+  if(!cfg.token)return;
+  if(busy){again=true;return}
+  busy=true;setTag('同步中…');
+  try{
+    for(let attempt=0;attempt<3;attempt++){
+      const r=await fetch(ghUrl('progress.json')+'?t='+Date.now(),{headers:ghHeaders(false),cache:'no-store'});
+      let sha=null;
+      if(r.ok){const j=await r.json();sha=j.sha;mergeRemote(JSON.parse(b64dec(j.content)))}
+      else if(r.status!==404)throw new Error(await ghErr(r));
+      if(!write&&sha)break;
+      const body={message:'progress '+new Date().toISOString(),content:b64enc(JSON.stringify(snapshot()))};
+      if(sha)body.sha=sha;
+      const p=await fetch(ghUrl('progress.json'),{method:'PUT',headers:Object.assign({'Content-Type':'application/json'},ghHeaders(false)),body:JSON.stringify(body)});
+      if(p.ok)break;
+      if(p.status===409||p.status===422){continue}
+      throw new Error(await ghErr(p));
+    }
+    setTag('已同步 '+hhmm());
+    if(!$('vHome').hidden)renderHome();
+  }catch(e){setTag('同步失败，点此查看');lastErr=e.message||String(e)}
+  busy=false;
+  if(again){again=false;sync(true)}
+}
+let lastErr='';
+
+async function loadQuestions(){
+  const r=await fetch(ghUrl('questions.json'),{headers:ghHeaders(true),cache:'no-store'});
+  if(!r.ok)throw new Error(await ghErr(r));
+  const d=await r.json();
+  try{localStorage.setItem('ftt.q.v1',JSON.stringify(d))}catch(e){}
+  return d;
+}
+function useQuestions(d){Q=d;byId={};Q.forEach(q=>byId[q.id]=q);renderHome();show('vHome')}
+
+function openSetup(msg,err){
+  $('sOwner').value=cfg.owner||'';$('sRepo').value=cfg.repo||'';$('sToken').value=cfg.token||'';
+  $('sMsg').textContent=msg||lastErr||'';$('sMsg').className='smsg'+(err||(!msg&&lastErr)?' err':'');
+  $('sClose').hidden=!Q.length;$('setup').hidden=false;
+}
+$('syncTag').onclick=()=>openSetup();
+$('sClose').onclick=()=>{$('setup').hidden=true};
+$('sSave').onclick=async()=>{
+  cfg={owner:$('sOwner').value.trim(),repo:$('sRepo').value.trim(),token:$('sToken').value.trim()};
+  if(!cfg.owner||!cfg.repo||!cfg.token){$('sMsg').textContent='三项都要填写。';$('sMsg').className='smsg err';return}
+  $('sMsg').textContent='连接中…';$('sMsg').className='smsg';
+  try{const d=await loadQuestions();LS.set('ftt.gh.v1',cfg);useQuestions(d);lastErr='';await sync(true);
+    if(lastErr){$('sMsg').textContent='题库已加载，但进度同步失败：'+lastErr;$('sMsg').className='smsg err'}else{$('setup').hidden=true}
+  }catch(e){$('sMsg').textContent=e.message||String(e);$('sMsg').className='smsg err'}
+};
+$('sForget').onclick=()=>confirmBox('清除这台设备上的 token、题库缓存和本机进度吗？GitHub 上的进度不受影响。',()=>{
+  ['ftt.gh.v1','ftt.q.v1','ftt.wrong.v1','ftt.tomb.v1','ftt.seen.v1','ftt.hist.v1'].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});location.reload()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cfg.token&&$('vQuiz').hidden)sync(false)});
+
+(async()=>{
+  let cached=null;try{cached=JSON.parse(localStorage.getItem('ftt.q.v1')||'null')}catch(e){}
+  if(cached&&cached.length)useQuestions(cached);
+  if(!cfg.token){$('app').hidden=false;$('vHome').hidden=true;openSetup('');return}
+  try{const d=await loadQuestions();useQuestions(d);sync(false)}
+  catch(e){lastErr=e.message;if(cached&&cached.length){setTag('离线 · 使用缓存题库')}else{openSetup(lastErr,true)}}
+})();
+}
+</script>
+</body>
+</html>
